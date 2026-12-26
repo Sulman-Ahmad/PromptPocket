@@ -7,13 +7,13 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.build }} · macOS 15
+    name: ${{ matrix.build }} · ${{ matrix.runner }}
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-26
             build: Apple-Silicon
             arch: arm64
             sha256: cbb10e5a6ac2d275af03d3adb1b4ea5a58182bf685aec40ed2691ecddb666105
@@ -77,7 +77,12 @@ jobs:
           finally:
               if app.poll() is None:
                   app.terminate()
-                  app.wait(timeout=10)
+                  try:
+                      app.wait(timeout=10)
+                  except subprocess.TimeoutExpired:
+                      print("Cleaning up the background receiver in this disposable test VM")
+                      app.kill()
+                      app.wait(timeout=10)
           PY
       - name: Require a valid bundle signature
         if: always()
