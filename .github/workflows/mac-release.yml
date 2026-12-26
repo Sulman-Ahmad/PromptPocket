@@ -1,0 +1,84 @@
+name: Verify Mac downloads
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.build }} · macOS 15
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            build: Apple-Silicon
+            arch: arm64
+            sha256: cbb10e5a6ac2d275af03d3adb1b4ea5a58182bf685aec40ed2691ecddb666105
+          - runner: macos-15-intel
+            build: Intel
+            arch: x86_64
+            sha256: 128b37fecee81a8015027fd32ed526b4e591a6042bae5244d972596caacd637c
+    runs-on: ${{ matrix.runner }}
+    env:
+      APP: PromptPocket.app
+      EXE: PromptPocket.app/Contents/MacOS/PromptPocket
+    steps:
+      - name: Download and validate the published ZIP
+        run: |
+          curl -fsSL --retry 3 "https://github.com/Sulman-Ahmad/PromptPocket/releases/download/v1.0.0/PromptPocket-1.0-Mac-${{ matrix.build }}.zip" -o bundle.zip
+          echo "${{ matrix.sha256 }}  bundle.zip" | shasum -a 256 -c -
+          ditto -x -k bundle.zip .
+          test -x "$EXE"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          lipo "$EXE" -verify_arch "${{ matrix.arch }}"
+          plutil -lint "$APP/Contents/Info.plist"
+          cmp Android/PromptPocket.apk "$APP/Contents/Resources/Desktop/PromptPocket.apk"
+      - name: Verify bundle integrity with Apple codesign
+        id: signature
+        continue-on-error: true
+        run: codesign --verify --deep --strict --verbose=2 "$APP"
+      - name: Verify the local MCP tools
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          messages = [
+              {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}},
+              {"jsonrpc":"2.0","id":2,"method":"tools/list"},
+              {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"pocket_find","arguments":{"query":"last 1 photo"}}}
+          ]
+          response = subprocess.run([os.environ["EXE"], "--mcp"], input="".join(json.dumps(m)+"\n" for m in messages), text=True, stdout=subprocess.PIPE, timeout=40, check=True)
+          init, tools, inbox = [json.loads(line)["result"] for line in response.stdout.splitlines()]
+          assert init["serverInfo"]["name"] == "PromptPocket"
+          assert {t["name"] for t in tools["tools"]} == {"pocket_find","pocket_pick","pocket_transcribe"}
+          assert json.loads(inbox["content"][0]["text"]) == []
+          print("MCP initialized with three tools and an empty library")
+          PY
+      - name: Launch the desktop app and check the receiver
+        if: always() && steps.signature.outcome != 'skipped'
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, time, socket
+          app = subprocess.Popen([os.environ["EXE"]])
+          try:
+              for attempt in range(30):
+                  if app.poll() is not None:
+                      raise RuntimeError("Desktop process exited with status "+str(app.returncode))
+                  try:
+                      with socket.create_connection(("127.0.0.1",39417),timeout=1): break
+                  except OSError: time.sleep(1)
+              else:
+                  raise RuntimeError("Desktop did not start its HTTPS listener")
+              code=subprocess.check_output(["curl","--noproxy","*","-ksS","--max-time","10","-o","/dev/null","-w","%{http_code}","https://127.0.0.1:39417/ping"],text=True)
+              assert code=="401",code
+              print("Desktop started and rejected the unpaired request")
+          finally:
+              if app.poll() is None:
+                  app.terminate()
+                  app.wait(timeout=10)
+          PY
+      - name: Require a valid bundle signature
+        if: always()
+        run: test "${{ steps.signature.outcome }}" = success
