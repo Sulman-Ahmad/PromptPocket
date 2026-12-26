@@ -1,12 +1,32 @@
 name: Verify Mac downloads
 on:
   workflow_dispatch:
+    inputs:
+      inspect_only:
+        description: Check Apple silicon bundle integrity on an Intel host without launching it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  inspect:
+    if: inputs.inspect_only
+    runs-on: macos-15-intel
+    timeout-minutes: 5
+    steps:
+      - name: Check the native Apple silicon build and bundled APK
+        run: |
+          curl -fsSL --retry 3 "https://github.com/Sulman-Ahmad/PromptPocket/releases/download/v1.0.0/PromptPocket-1.0-Mac-Apple-Silicon.zip" -o package.zip
+          echo 'cbb10e5a6ac2d275af03d3adb1b4ea5a58182bf685aec40ed2691ecddb666105  package.zip' | shasum -a 256 -c -
+          ditto -x -k package.zip .
+          plutil -lint PromptPocket.app/Contents/Info.plist
+          lipo PromptPocket.app/Contents/MacOS/PromptPocket -verify_arch arm64
+          codesign --verify --deep --strict --verbose=2 PromptPocket.app
+          cmp Android/PromptPocket.apk PromptPocket.app/Contents/Resources/Desktop/PromptPocket.apk
   test:
+    if: ${{ !inputs.inspect_only }}
     name: ${{ matrix.build }} · ${{ matrix.runner }}
     timeout-minutes: 8
     strategy:
