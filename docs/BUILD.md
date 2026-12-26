@@ -26,6 +26,12 @@ Copy-Item artifacts/android/PromptPocket.apk artifacts/releases/PromptPocket.apk
 
 The script fetches ZXing Core 3.5.3 from Maven Central if missing, verifies its SHA-256 and builds a signed APK. A new key directory creates a new signing identity. Keep the keystore and password private. A different key cannot update the published APK in place.
 
+## Desktop update 1.1
+
+[The packaging workflow](../.github/workflows/desktop11.yml) builds the desktop assemblies with .NET 10. It reuses the original APK, runtime and speech model from the [verified 1.0 ZIPs](SHA256SUMS-1.0.txt). The iPhone page is embedded from [iPhone.html](../src/iPhone.html). There is no separate iOS build.
+
+For a fresh build directory on each platform, run `python src/release11.py Windows` on Windows or `python3 src/release11.py Mac` on an Intel Mac with Python 3.12. The Windows script tests the transfer endpoints with a disposable library on ports 39417 and 39418. Quit other receivers first. Mac packaging signs both variants ad hoc and checks both signatures. The Intel host runs the Intel MCP test.
+
 ## Desktop
 
 Use .NET SDK 10 and PowerShell 7 on Windows for the following release workflow. Windows uses WPF and Windows Forms. Mac uses Avalonia. Both share the receiver, index and query code in [src/Windows](../src/Windows).

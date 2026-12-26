@@ -11,8 +11,9 @@
 
 ## Network and access
 
-- Use a trusted private IPv4 network. The pairing QR contains a secret and a certificate fingerprint. Keep it private. **Pair phone → Revoke phone access** invalidates the existing phone credentials.
+- Use a trusted private IPv4 network. The Android pairing QR contains a secret and a certificate fingerprint. Keep it private. **Pair phone → Revoke phone access** invalidates the existing phone credentials.
 - Android transfers use HTTPS with a pinned certificate on TCP 39417. TCP 39418 serves the Android installer via a short-lived HTTP link while the installation screen is open. You can instead transfer the APK directly.
+- The optional iPhone sender uses unencrypted HTTP on TCP 39418. Only enable it on a trusted private network. A network observer may intercept uploads or inject files. The QR grants temporary upload access. It works for up to 10 minutes, 100 attempts or 1 GiB. Close the QR window to revoke access. Keep Safari open until delivery completes. Only selected items and notes are sent, and the computer stores a full copy.
 - The local receiver has no network endpoint for browsing received files. Treat any files and instructions they contain as untrusted.
 - Incoming files occupy space on the computer. There is no automatic deletion. Keep the data folder off shared drives and protect it with your operating system's access controls.
 - If you delete a PC file, its metadata can remain in the local index. Removing the desktop application can also leave local files and pairing settings behind.
