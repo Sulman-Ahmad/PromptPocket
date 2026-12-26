@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 292" role="img" aria-label="PromptPocket. Take a photo on Android. Use it in a desktop prompt.">
+<defs><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#558077" opacity=".4"/></pattern></defs>
+<rect width="1200" height="292" rx="22" fill="#102e2d"/><path d="M700 0H1178Q1200 0 1200 22V270Q1200 292 1178 292H700Z" fill="url(#dots)"/>
+<g transform="translate(47 47) scale(1.75)"><rect width="40" height="40" rx="12" fill="#90ddb9"/><path fill="#287561" d="M9 11 23 7Q25 7 26 10L27 14 10 19Z"/><path fill="#113d37" d="M9 14H31V24Q31 31 20 33Q9 31 9 24Z"/><path stroke="#90ddb9" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" d="M15 21 20 25 26 20"/></g>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="137" y="98" font-size="49" letter-spacing="-1.2" font-weight="700" fill="#fff">PromptPocket</text>
+<text x="48" y="176" font-size="35" fill="#f5faf6" font-weight="600">Take a photo on Android.</text><text x="48" y="225" font-size="35" fill="#94dfbe" font-weight="600">Use it in your next prompt.</text>
+<g transform="translate(752 38) rotate(7 165 98)"><rect width="320" height="174" rx="22" fill="#74ac99"/><rect x="10" y="11" width="300" height="151" rx="15" fill="#254d48"/></g>
+<g transform="translate(717 37) rotate(-5 165 98)"><rect width="323" height="177" rx="22" fill="#d8ebde"/><rect x="12" y="11" width="299" height="155" rx="14" fill="#beddd0"/><circle cx="230" cy="51" r="25" fill="#fff2c9"/><path fill="#64998a" d="M12 133 101 49 200 145 256 92 311 136V152Q311 166 297 166H26Q12 166 12 152Z"/><path fill="#337364" d="M12 143 63 104 132 143 189 91 280 166H26Q12 166 12 152Z"/></g>
+<rect x="660" y="183" width="491" height="69" rx="18" fill="#f9fcf9"/><text x="685" y="226" font-size="25" font-weight="500" fill="#153c35">Compare my last three photos</text>
+<circle cx="1111" cy="218" r="22" fill="#11675c"/><path d="M1111 228V208M1103 216 1111 208 1119 216" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
