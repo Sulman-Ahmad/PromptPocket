@@ -200,19 +200,19 @@ class Desk:Window {
   var w=Dialog("Phone setup",465,635);
   var ip=new ComboBox{ItemsSource=ips,SelectedIndex=0,Height=32,FontSize=15,VerticalContentAlignment=VerticalAlignment.Center};
   var qr=new Image{Width=278,Height=278,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center};RenderOptions.SetBitmapScalingMode(qr,BitmapScalingMode.NearestNeighbor);
-  var label=T("",22,Ink,true);var desc=Para("");bool install=false;
-  void Update(bool first){
-   install=first;receiver.StopInstall();
+  var label=T("",22,Ink,true);var desc=Para("");bool install=false,iphone=false;
+  void Update(bool first,bool browser=false){
+   install=first;iphone=browser;receiver.StopInstall();
    string addr=(string)ip.SelectedItem;
-   label.Text=first?"Install on Android":"Connect your phone";
-   desc.Text=first?"Scan with the phone’s regular camera on trusted Wi-Fi. The APK link works for 5 minutes while this window stays open.":"Open PromptPocket on Android and tap Pair PC. Scan this code inside the app. Keep this pairing code private.";
-   using var data=QRCodeGenerator.GenerateQrCode(first?receiver.Install(addr):receiver.Pair(addr),QRCodeGenerator.ECCLevel.M);
+   label.Text=browser?"Send from iPhone":first?"Install on Android":"Connect your phone";
+   desc.Text=browser?"Unencrypted HTTP. Use trusted private Wi-Fi only. Scan with Camera and open Safari. Keep both windows open. QR valid for 10 minutes.":first?"Scan with the phone’s regular camera on trusted Wi-Fi. The APK link works for 5 minutes while this window stays open.":"Open PromptPocket on Android and tap Pair PC. Scan this code inside the app. Keep this pairing code private.";
+   using var data=QRCodeGenerator.GenerateQrCode(browser?receiver.IPhone(addr):first?receiver.Install(addr):receiver.Pair(addr),QRCodeGenerator.ECCLevel.M);
    using var png=new PngByteQRCode(data);using var stream=new MemoryStream(png.GetGraphic(10));
    var bmp=new BitmapImage();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=stream;bmp.EndInit();qr.Source=bmp;
   }
-  var apk=Btn("1   Install APK",()=>Update(true));apk.IsEnabled=File.Exists(receiver.Apk);
-  var tabs=Stack(true,apk,Primary("2   Pair phone",()=>Update(false)).M(10));
-  ip.SelectionChanged+=(_,_)=>Update(install);
+  var apk=Btn("Install APK",()=>Update(true));apk.IsEnabled=File.Exists(receiver.Apk);
+  var tabs=Stack(true,apk,Btn("Android",()=>Update(false)).M(10),Btn("iPhone",()=>Update(false,true)).M(10));
+  ip.SelectionChanged+=(_,_)=>Update(install,iphone);
   var revoke=Btn("Revoke phone access",()=>{
     if(MessageBox.Show(w,"All paired devices will need to scan a new code. Continue?","Revoke access",MessageBoxButton.YesNo)==MessageBoxResult.Yes){receiver.Forget();Update(false);}
   },Paper,Muted,35,null);

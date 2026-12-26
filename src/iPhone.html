@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Send to PromptPocket</title>
+<style>
+*{box-sizing:border-box}body{--paper:#f5f6f2;--ink:#182f30;--card:white;--line:#dce3dd;--accent:#11675c;--muted:#536a67;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui;margin:0 auto;padding:32px 20px 48px;max-width:520px}
+@media(prefers-color-scheme:dark){body{--paper:#162122;--card:#213132;--ink:#eff7f3;--muted:#bbcfc9;--line:#3c5250;--accent:#93dbc3}}
+header{display:flex;align-items:center;gap:10px;font-weight:650}header b{background:#11675c;color:white;padding:5px 10px;border-radius:9px 9px 17px 17px}
+h1{font-size:30px;letter-spacing:-1px;margin:24px 0 4px}p,small{font-size:14px;color:var(--muted);margin:4px 0 16px}
+fieldset{margin:0;padding:0;border:none;min-width:0}section{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label,textarea,button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;font:inherit;cursor:pointer}
+label,button{font-weight:600;text-align:center}label{position:relative;overflow:hidden}label:focus-within{outline:2px solid var(--accent)}
+input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+textarea{display:block;width:100%;margin:12px 0;resize:vertical;cursor:text}button{width:100%;color:white;background:#11675c;border:none}button:disabled{opacity:.5}
+ul{padding:0;margin:0}li{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere;border-bottom:1px solid var(--line);padding:6px 0}
+li button{width:auto;margin-left:auto;background:none;color:var(--accent);font-size:14px;padding:10px 0 10px 10px}
+progress{width:100%;accent-color:var(--accent)}#state{font-weight:600;color:var(--accent);margin:10px 0}footer{border-top:1px solid var(--line);padding-top:14px;margin-top:20px}
+</style>
+</head>
+<body>
+<header><b>P</b> PromptPocket</header>
+<h1>Send to desktop</h1>
+<p>Keep Safari and the desktop QR open until you see “Sent”. Only the items you choose will be shared.</p>
+<fieldset id="pick" disabled>
+<section>
+<label>Take photo<input type="file" accept="image/*" capture="environment"></label>
+<label>Record video<input type="file" accept="video/*" capture="environment"></label>
+<label>Photo library<input type="file" accept="image/*,video/*" multiple></label>
+<label>Browse files<input type="file" multiple></label>
+</section>
+<ul id="queue"></ul>
+<textarea id="note" rows="3" maxlength="15000" aria-label="Note" placeholder="Add a prompt or note…"></textarea>
+</fieldset>
+<button id="send" disabled>Send to Inbox</button>
+<progress id="meter" hidden max="1"></progress>
+<p role="status" id="state" aria-live="polite"></p>
+<footer><small>Use trusted private Wi-Fi only. Transfers use unencrypted HTTP. Avoid sensitive files. Each QR accepts up to 100 items or 1 GiB in 10 minutes.</small></footer>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const key=location.hash.slice(1);
+history.replaceState(null,'',location.pathname);
+const queue=[], pick=el('pick'), note=el('note'), send=el('send'), state=el('state'), meter=el('meter');
+const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+let noteId=fresh(), busy=false, expired=!/^[A-F0-9]{64}$/.test(key);
+function refresh(){
+  const count=queue.length+Number(!!note.value.trim());
+  pick.disabled=busy||expired;
+  send.disabled=pick.disabled||!count;
+  send.textContent=busy?'Sending…':count?'Send '+count+(count===1?' item':' items'):'Send to Inbox';
+  el('queue').textContent='';
+  for(const item of queue){
+    const row=document.createElement('li'), remove=document.createElement('button');
+    row.textContent=item.file.name;
+    remove.textContent='Remove';
+    remove.onclick=()=>{queue.splice(queue.indexOf(item),1);refresh()};
+    row.append(remove);
+    el('queue').append(row);
+  }
+}
+for(const input of document.querySelectorAll('input')){
+  input.onchange=()=>{
+    state.textContent='';
+    for(const file of input.files){
+      if(!file.size||file.size>1073741824||queue.length>=100){state.textContent='Skipped empty files or items beyond the QR limit.';continue}
+      queue.push({id:fresh(),file});
+    }
+    input.value='';
+    refresh();
+  };
+}
+note.oninput=()=>{noteId=fresh();state.textContent='';refresh()};
+function upload(item){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST','/iphone/upload');
+    xhr.setRequestHeader('X-Pocket-Session',key);
+    xhr.setRequestHeader('X-Id',item.id);
+    xhr.setRequestHeader('X-Name',encodeURIComponent(item.file.name));
+    xhr.setRequestHeader('X-Time',String(Date.now()));
+    if(item.note)xhr.setRequestHeader('X-Note','1');
+    xhr.upload.onprogress=e=>{if(e.lengthComputable)meter.value=e.loaded/e.total};
+    xhr.onload=()=>{
+      if(xhr.status===200)return resolve();
+      expired=[403,404,413].includes(xhr.status);
+      reject(new Error(xhr.status===413?'Transfer limit reached. Open a new QR.':expired?'Session closed. Scan a new QR.':'Could not send. Tap Send to retry.'));
+    };
+    xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(new Error('Connection lost. Check Wi-Fi and retry.'));
+    xhr.timeout=600000;
+    xhr.send(item.file);
+  });
+}
+send.onclick=async()=>{
+  busy=true;refresh();meter.hidden=false;
+  let sent=0;
+  try{
+    while(queue.length||note.value.trim()){
+      const item=queue[0]||{id:noteId,note:true,file:new File([note.value],'Prompt.txt',{type:'text/plain'})};
+      state.textContent='Sending '+item.file.name;meter.value=0;
+      await upload(item);
+      if(item.note){note.value='';noteId=fresh()}else queue.shift();
+      sent++;refresh();
+    }
+    state.textContent='Sent '+sent+(sent===1?' item':' items')+' to your desktop Inbox.';
+  }catch(error){state.textContent=(sent?'Sent '+sent+'. ':'')+error.message}
+  finally{busy=false;meter.hidden=true;refresh()}
+};
+if(expired)state.textContent='Scan a fresh QR from Pair phone → iPhone.';
+refresh();
+</script>
+</body></html>

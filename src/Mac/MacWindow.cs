@@ -133,7 +133,7 @@ class MacWindow:Window {
   foreach(var item in shown.Take(limit))tiles.Children.Add(Card(item));
   if(shown.Count>limit)tiles.Children.Add(Btn("Load more",()=>{limit+=60;Refresh();}));
   if(shown.Count==0){
-   var empty=Stack(false,10,T(items.Count==0?"Ready for your first file":"No matches",20,text,true),Body(items.Count==0?"Pair your Android phone, then take a photo or add a file.":"Try a different search or category."));
+   var empty=Stack(false,10,T(items.Count==0?"Ready for your first file":"No matches",20,text,true),Body(items.Count==0?"Pair your phone, then take a photo or add a file.":"Try a different search or category."));
    if(items.Count==0&&!picker)empty.Children.Add(Btn("Pair phone",Pair,true));
    empty.Margin=M(30,75);tiles.Children.Add(empty);
   }
@@ -202,22 +202,22 @@ class MacWindow:Window {
  }
  void Pair(){
   var ips=validate?new[]{"192.168.1.10"}:Receiver.Addresses();
-  if(!validate&&(receiver.State!="Ready"||ips.Length==0)){note.Text=ips.Length==0?"Join the same local network as Android.":receiver.State;return;}
+  if(!validate&&(receiver.State!="Ready"||ips.Length==0)){note.Text=ips.Length==0?"Join the same local network as your phone.":receiver.State;return;}
   var w=Dialog("Phone setup",468,670);
   var ip=new ComboBox{ItemsSource=ips,SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
   var image=new Image{Height=290,Width=290,HorizontalAlignment=HorizontalAlignment.Center};
-  var help=Body("");bool install=false;
-  void ShowCode(bool first){
-   install=first;receiver.StopInstall();
-   help.Text=first?"Scan with the regular camera on trusted Wi-Fi. The installer link expires in five minutes or when this page closes.":"Open PromptPocket on Android, tap Pair PC, then scan this private code inside the app.";
+  var help=Body("");bool install=false,iphone=false;
+  void ShowCode(bool first,bool browser=false){
+   install=first;iphone=browser;receiver.StopInstall();
+   help.Text=browser?"Unencrypted HTTP. Use trusted private Wi-Fi only. Scan with Camera and open Safari. Keep both windows open. QR valid for 10 minutes.":first?"Scan with the regular camera on trusted Wi-Fi. The installer link expires in five minutes or when this page closes.":"Open PromptPocket on Android, tap Pair PC, then scan this private code inside the app.";
    var address=ip.SelectedItem?.ToString()??ips[0];
-   using var data=QRCodeGenerator.GenerateQrCode(first?receiver.Install(address):receiver.Pair(address),QRCodeGenerator.ECCLevel.M);
+   using var data=QRCodeGenerator.GenerateQrCode(browser?receiver.IPhone(address):first?receiver.Install(address):receiver.Pair(address),QRCodeGenerator.ECCLevel.M);
    using var png=new PngByteQRCode(data);using var stream=new MemoryStream(png.GetGraphic(10));image.Source=new Bitmap(stream);
   }
-  ip.SelectionChanged+=(_,_)=>ShowCode(install);w.Closed+=(_,_)=>receiver.StopInstall();
+  ip.SelectionChanged+=(_,_)=>ShowCode(install,iphone);w.Closed+=(_,_)=>receiver.StopInstall();
   var revoke=Btn("Revoke all phones",()=>{var a=Dialog("Revoke access",420,215);Popup(a,Stack(false,12,Body("All phones will need to scan a new pairing code."),Btn("Confirm revocation",()=>{receiver.Forget();a.Close();ShowCode(false);},true)));});
   ShowCode(false);
-  Popup(w,Stack(false,14,T("Connect Android",24,text,true),Stack(true,10,Btn("1   Install APK",()=>ShowCode(true)),Btn("2   Pair phone",()=>ShowCode(false),true)),help,ip,image,revoke));
+  Popup(w,Stack(false,14,T("Connect your phone",24,text,true),Stack(true,10,Btn("Install APK",()=>ShowCode(true)),Btn("Android",()=>ShowCode(false)),Btn("iPhone",()=>ShowCode(false,true))),help,ip,image,revoke));
  }
  void Setup(){
   var w=Dialog("AI setup",545,480);var msg=Body("Connect only apps you trust with your synced files, image previews and clipboard.");

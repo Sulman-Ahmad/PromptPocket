@@ -44,7 +44,7 @@ class Installer : Form {
     else if(Convert.ToString(key.GetValue(app)).StartsWith(Q(exe)))key.DeleteValue(app,false);
   }
   using(var key=Registry.CurrentUser.CreateSubKey(uninstall)){
-    key.SetValue("DisplayName",app);key.SetValue("DisplayVersion","1.0");key.SetValue("InstallLocation",root);
+    key.SetValue("DisplayName",app);key.SetValue("DisplayVersion","1.1");key.SetValue("InstallLocation",root);
     key.SetValue("DisplayIcon",exe);key.SetValue("UninstallString",Q(Path.Combine(root,"Uninstall.exe"))+" --remove");
   }
   Shortcut(startMenu,exe,false);
@@ -120,7 +120,7 @@ class Installer : Form {
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
   Add(new PictureBox{Image=Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom},"",30,29,43,43);
   Add(new Label(),"PromptPocket",85,25,340,45).Font=new Font("Segoe UI",21f,FontStyle.Bold);
-  Add(new Label(),"Windows desktop   /   1.0",32,87,420,27);
+  Add(new Label(),"Windows desktop   /   1.1",32,87,420,27);
   Add(new Label(),"App, offline voice model and Inbox",32,130,465,25).Font=new Font("Segoe UI",10f,FontStyle.Bold);
   string def=Directory.Exists(@"D:\")?@"D:\PromptPocket\Desktop":Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PromptPocket");
   Add(path,def,32,165,380,32);path.BackColor=night?Color.FromArgb(35,53,53):Color.White;
@@ -142,7 +142,7 @@ class Installer : Form {
    path.Text=root;foreach(Control child in Controls)child.Enabled=false;
    info.Enabled=true;info.Text="Checking and installing the desktop app…";
    await Task.Run(()=>Extract(root));
-   Register(root,login.Checked,link.Checked);done=true;install.Text="Open app";info.Text="Installed. Open the app and choose Pair phone to connect Android.";
+   Register(root,login.Checked,link.Checked);done=true;install.Text="Open app";info.Text="Installed. Open the app and choose Pair phone to connect Android or iPhone.";
   }catch(Exception e){MessageBox.Show(e.Message,app);info.Text="Installation could not finish. Check the folder and retry.";foreach(Control c in Controls)c.Enabled=true;}
   finally{install.Enabled=true;}
  }

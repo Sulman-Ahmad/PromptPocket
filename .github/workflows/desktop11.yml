@@ -1,0 +1,61 @@
+name: Package PromptPocket 1.1
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Mac
+            runner: macos-15-intel
+          - platform: Windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python src/release11.py ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: |
+            artifacts/PromptPocket-1.1-*.zip
+            artifacts/PromptPocket.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+  stage:
+    if: github.repository == 'Sulman-Ahmad/PromptPocket' && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Attach verified packages to the existing v1.1.0 draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          test "$(gh release view v1.1.0 --json isDraft -q .isDraft)" = true
+          test "$(gh release view v1.1.0 --json targetCommitish -q .targetCommitish)" = "$GITHUB_SHA"
+          echo '1a142940dca891f389241081e1d167795c9463a30e1b103a8ab2b471e546d89d  PromptPocket.apk' | sha256sum -c -
+          sha256sum PromptPocket-1.1-{Windows,Mac-Intel,Mac-Apple-Silicon}.zip PromptPocket.apk | tee SHA256SUMS.txt
+          gh release upload v1.1.0 PromptPocket-1.1-*.zip PromptPocket.apk SHA256SUMS.txt

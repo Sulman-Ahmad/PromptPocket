@@ -39,7 +39,7 @@ class Receiver {
   return cert.Export(X509ContentType.Pfx);
  }
  public string Pair(string ip)=>$"PP1|{ip}|{Port}|{Fingerprint}|{key}";
- public void Forget(){File.Delete(ProtectedPath("token"));key=Convert.ToHexString(ReadOrMake("token",()=>RandomNumberGenerator.GetBytes(32)));}
+ public void Forget(){StopInstall();File.Delete(ProtectedPath("token"));key=Convert.ToHexString(ReadOrMake("token",()=>RandomNumberGenerator.GetBytes(32)));}
  static bool Local(IPAddress? ip){
   if(ip==null)return false;
   if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();
@@ -54,11 +54,49 @@ class Receiver {
  string ticket="";
  DateTime expires;
  public string Install(string ip){
+  StopInstall();
   ticket="/"+Convert.ToHexString(RandomNumberGenerator.GetBytes(18))+"/PromptPocket.apk";
   expires=DateTime.UtcNow.AddMinutes(5);
   return $"http://{ip}:{Port+1}{ticket}";
  }
- public void StopInstall(){ticket="";}
+ public void StopInstall(){ticket="";safari=null;}
+ sealed class SafariSession(string address){
+  public readonly string Host=address;
+  public readonly string Token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+  public readonly DateTime Until=DateTime.UtcNow.AddMinutes(10);
+  public long Remaining=1024L*1024*1024;
+  public int Slots=100;
+ }
+ volatile SafariSession? safari;
+ public string IPhone(string ip){
+  StopInstall();
+  var s=new SafariSession($"{ip}:{Port+1}");
+  safari=s;
+  return $"http://{s.Host}/iphone#{s.Token}";
+ }
+ static async Task<bool> AllowSafari(HttpContext ctx,SafariSession? s){
+  var r=ctx.Request;var res=ctx.Response;
+  if(s==null || s.Until<=DateTime.UtcNow || r.Host.Value!=s.Host)return false;
+  res.Headers["Cache-Control"]="no-store";
+  res.Headers["X-Content-Type-Options"]="nosniff";
+  res.Headers["Referrer-Policy"]="no-referrer";
+  res.Headers["Content-Security-Policy"]="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+  if(r.Method=="GET" && r.Path=="/iphone"){
+   using var page=typeof(Receiver).Assembly.GetManifestResourceStream("PromptPocket.iPhone.html")!;
+   res.StatusCode=200;res.ContentType="text/html; charset=utf-8";await page.CopyToAsync(res.Body);
+   return false;
+  }
+  if(r.Method!="POST" || r.Path!="/iphone/upload")return false;
+  if(r.Headers.Origin.ToString()!="http://"+s.Host ||
+    !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(s.Token),Encoding.ASCII.GetBytes(r.Headers["X-Pocket-Session"].ToString()))){
+   res.StatusCode=403;return false;
+  }
+  lock(s){
+   if(r.ContentLength is not long length || length<=0 || length>s.Remaining || s.Slots==0){res.StatusCode=413;return false;}
+   s.Remaining-=length;s.Slots--;
+  }
+  return true;
+ }
  public async Task Start(){
   try{
    key=Convert.ToHexString(ReadOrMake("token",()=>RandomNumberGenerator.GetBytes(32)));
@@ -84,15 +122,19 @@ class Receiver {
   if(!r.IsHttps){
    if(ticket!="" && r.Path.Value==ticket && r.Method=="GET" && DateTime.UtcNow<expires && File.Exists(Apk)){
     res.StatusCode=200;res.ContentType="application/vnd.android.package-archive";res.ContentLength=new FileInfo(Apk).Length;
-    res.Headers.ContentDisposition="attachment; filename=\"PromptPocket.apk\"";await res.SendFileAsync(Apk);
+    res.Headers.ContentDisposition="attachment; filename=\"PromptPocket.apk\"";await res.SendFileAsync(Apk);return;
    }
-   return;
   }
-  if(!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes("Bearer "+key),Encoding.ASCII.GetBytes(r.Headers.Authorization.ToString()))){res.StatusCode=401;return;}
-  if(r.Path=="/ping"){res.StatusCode=200;await res.WriteAsync("PP1");return;}
-  if(r.Path!="/push"||r.Method!="POST")return;
+  var session=r.IsHttps?null:safari;
+  if(!r.IsHttps){
+   if(!await AllowSafari(ctx,session))return;
+  }else{
+   if(!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes("Bearer "+key),Encoding.ASCII.GetBytes(r.Headers.Authorization.ToString()))){res.StatusCode=401;return;}
+   if(r.Path=="/ping"){res.StatusCode=200;await res.WriteAsync("PP1");return;}
+   if(r.Path!="/push"||r.Method!="POST")return;
+  }
   var id=r.Headers["X-Id"].ToString();
-  if(!Guid.TryParseExact(id,"N",out _) || r.ContentLength>Limit){res.StatusCode=400;return;}
+  if(id.Length!=32 || !Guid.TryParseExact(id,"N",out _) || r.ContentLength>Limit){res.StatusCode=400;return;}
   string meta=Path.Combine(Library.Index,id+".json");
   if(File.Exists(meta)){res.StatusCode=200;return;}
   if(!await gate.WaitAsync(0)){res.StatusCode=429;return;}
@@ -110,15 +152,17 @@ class Receiver {
    await using(var fs=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None,131072,true)){
     byte[] buf=new byte[131072];int read;
     while((read=await r.Body.ReadAsync(buf,ctx.RequestAborted))>0){
+     if(session!=null && session!=safari){res.StatusCode=403;return;}
      size+=read;if(size>Limit){res.StatusCode=413;return;}
      await fs.WriteAsync(buf.AsMemory(0,read),ctx.RequestAborted);
     }
    }
    if(size==0){res.StatusCode=400;return;}
+   if(session!=null && session!=safari){res.StatusCode=403;return;}
    var kind=Library.KindOf(name);
    if(r.Headers["X-Note"]=="1" && name.EndsWith(".txt") && size<=65536)kind="Note";
    var item=new Item(id,name,dest,kind,date,size);
-   await File.WriteAllTextAsync(meta+".tmp",JsonSerializer.Serialize(item));
+   await File.WriteAllTextAsync(meta+".tmp",JsonSerializer.Serialize(item,new JsonSerializerOptions{IgnoreReadOnlyProperties=true}));
    File.Move(temp,dest,true);File.Move(meta+".tmp",meta,true);
    res.StatusCode=200;Received?.Invoke();
   }catch{res.StatusCode=500;}
