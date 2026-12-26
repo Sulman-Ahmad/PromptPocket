@@ -52,7 +52,7 @@ python src/verify_mac.py
 python src/package.py
 ```
 
-The distributable archives are written to `artifacts/releases`. The Mac checks cover executable pages, resource hashes and architecture. The bundles use ad-hoc signing. The cross-platform CMS verifier reported an error on 1.0. Test the app on macOS and obtain Developer ID signing and notarization for a trusted general release.
+The distributable archives are written to `artifacts/releases`. The local checks cover executable pages, resource hashes and architecture. The bundles use ad-hoc signing. A cross-platform CMS verifier reported an error on 1.0. Subsequent checks of both final bundles using Apple's `codesign --verify --deep --strict` on macOS passed. Test on both architectures and obtain Developer ID signing and notarization before a trusted general release.
 
 ## Dependencies
 

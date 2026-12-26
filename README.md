@@ -34,7 +34,7 @@ Take three photos at the workbench. Back at your laptop, ask *“Use PromptPocke
 </p>
 
 > [!IMPORTANT]
-> **Mac preview** requires macOS 14 or later. For an M-series Mac, including M5 Pro, choose **Apple silicon**. The Mac packages are ad-hoc signed, have no Apple notarization and have not been tested on a physical Mac. A cross-platform signature check reported a CMS error. Local checks of the executable and resource hashes passed. macOS may block launch. [Apple’s guidance](https://support.apple.com/en-us/102445)
+> **Mac preview** requires macOS 14 or later. For an M-series Mac, including M5 Pro, choose **Apple silicon**. Both packages passed Apple’s `codesign` integrity check on a hosted Mac. They use ad-hoc signatures and have no Developer ID notarization, so macOS may block launch. [Apple’s guidance](https://support.apple.com/en-us/102445)
 >
 > The Windows installer has no Authenticode publisher certificate. Android 8 or later is required. The phone app is available for Android only.
 
@@ -50,6 +50,8 @@ Take three photos at the workbench. Back at your laptop, ask *“Use PromptPocke
 ![PromptPocket Mac interface showing the Inbox, file types and selection controls](docs/images/mac.png)
 
 Both processors use the same layout. This is an interface render with sample data. The Mac menu bar keeps the receiver accessible when the window is hidden.
+
+**What was tested** · [Intel launch and MCP checks](https://github.com/Sulman-Ahmad/PromptPocket/actions/runs/52010366902/job/160811069115) · [Apple silicon package validation](https://github.com/Sulman-Ahmad/PromptPocket/actions/runs/52010599634). The second check verifies the ARM64 executable, bundle signature and included Android APK on an Intel host. See [Mac test runs](https://github.com/Sulman-Ahmad/PromptPocket/actions/workflows/mac-release.yml) for native launch results.
 
 </details>
 
