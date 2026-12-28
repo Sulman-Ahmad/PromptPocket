@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://fayazistudios.com/apps/promptpocket"><strong>Website</strong></a> &nbsp; · &nbsp;
   <a href="#download"><strong>Download</strong></a> &nbsp; · &nbsp;
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
   <a href="#try-a-prompt">Try a prompt</a> &nbsp; · &nbsp;
@@ -186,4 +187,4 @@ Check that the desktop receiver is running, both devices use the same private ne
 
 ---
 
-**Created by [Sulman Ahmad](https://github.com/Sulman-Ahmad)** · [Report an issue](https://github.com/Sulman-Ahmad/PromptPocket/issues/new) · [Build instructions](docs/BUILD.md) · [Dependency notices](src/Licenses)
+**Created by [Sulman Ahmad](https://github.com/Sulman-Ahmad)** · [Fayazi Studios](https://fayazistudios.com) · [Report an issue](https://github.com/Sulman-Ahmad/PromptPocket/issues/new) · [Build instructions](docs/BUILD.md) · [Dependency notices](src/Licenses)
